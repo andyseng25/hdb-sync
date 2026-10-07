@@ -253,6 +253,12 @@ def report_collisions(records):
 def send_batch(records):
     headers = {"x-ura-import-key": URA_WP_IMPORT_KEY}
     response = requests.post(IMPORT_ENDPOINT, json=records, headers=headers, timeout=60)
+    if not response.ok:
+        print(f"IMPORT FAILED: HTTP {response.status_code}")
+        print(f"  server={response.headers.get('server')}  "
+              f"cf-mitigated={response.headers.get('cf-mitigated')}  "
+              f"cf-ray={response.headers.get('cf-ray')}")
+        print(f"  body: {response.text[:400]}")
     response.raise_for_status()
     return response.json()
 
