@@ -251,7 +251,12 @@ def report_collisions(records):
 
 
 def send_batch(records):
-    headers = {"x-ura-import-key": URA_WP_IMPORT_KEY}
+    # 29 Nov 2026: uploads started getting HTTP 200 with a non-JSON body
+    # (28 Nov), while the site answered browser requests normally. Likely
+    # host bot protection on the default python-requests user agent, so
+    # send the same browser-style headers the URA calls already use.
+    # Previous version kept in sync_ura_data_backup_2026-11-29.py.
+    headers = {**BROWSER_HEADERS, "x-ura-import-key": URA_WP_IMPORT_KEY}
     response = requests.post(IMPORT_ENDPOINT, json=records, headers=headers, timeout=60)
     if not response.ok:
         print(f"IMPORT FAILED: HTTP {response.status_code}")
@@ -260,7 +265,15 @@ def send_batch(records):
               f"cf-ray={response.headers.get('cf-ray')}")
         print(f"  body: {response.text[:400]}")
     response.raise_for_status()
-    return response.json()
+    try:
+        return response.json()
+    except ValueError:
+        print("IMPORT FAILED: HTTP 200 but the reply was not JSON")
+        print(f"  server={response.headers.get('server')}  "
+              f"content-type={response.headers.get('content-type')}  "
+              f"cf-ray={response.headers.get('cf-ray')}")
+        print(f"  body: {response.text[:800] or '(empty body)'}")
+        raise RuntimeError("Import reply was not JSON, see body above.")
 
 
 def main():
