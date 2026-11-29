@@ -34,6 +34,17 @@ DATASET_ID = "d_8b84c4ee58e3cfc0ece0d773c8ca6abc"
 API_URL = "https://data.gov.sg/api/action/datastore_search"
 SITE_URL = "https://andyseng.me"
 
+# 29 Nov 2026: the site started blocking the default python-requests user
+# agent on uploads (URA sync failed 28 Nov, fixed the same way). Calls to
+# andyseng.me send browser-style headers. data.gov.sg calls are unchanged.
+# Previous version kept in sync_hdb_data_backup_2026-11-29.py.
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-SG,en;q=0.9",
+}
+
 DATA_GOV_API_KEY = os.environ["DATA_GOV_API_KEY"]
 WP_IMPORT_KEY = os.environ["WP_IMPORT_KEY"]
 
@@ -190,7 +201,7 @@ def enrich(record):
 
 def send_batch(records):
     url = f"{SITE_URL}/wp-json/hdb/v1/import"
-    headers = {"x-hdb-import-key": WP_IMPORT_KEY}
+    headers = {**BROWSER_HEADERS, "x-hdb-import-key": WP_IMPORT_KEY}
     response = requests.post(url, json=records, headers=headers, timeout=60)
     response.raise_for_status()
     return response.json()
@@ -198,7 +209,7 @@ def send_batch(records):
 
 def fetch_db_counts():
     url = f"{SITE_URL}/wp-json/hdb/v1/counts"
-    headers = {"x-hdb-import-key": WP_IMPORT_KEY}
+    headers = {**BROWSER_HEADERS, "x-hdb-import-key": WP_IMPORT_KEY}
     response = requests.get(url, headers=headers, timeout=60)
     response.raise_for_status()
     return response.json()
