@@ -199,20 +199,43 @@ def enrich(record):
     }
 
 
+def _print_failure(response, label):
+    """Print what the site actually sent back when a call fails, so the
+    log shows who refused it (Cloudflare, host firewall, or WordPress)."""
+    print(f"{label} FAILED: HTTP {response.status_code}")
+    print(f"  server={response.headers.get('server')}  "
+          f"content-type={response.headers.get('content-type')}  "
+          f"cf-ray={response.headers.get('cf-ray')}  "
+          f"cf-mitigated={response.headers.get('cf-mitigated')}")
+    print(f"  body: {response.text[:800] or '(empty body)'}")
+
+
 def send_batch(records):
     url = f"{SITE_URL}/wp-json/hdb/v1/import"
     headers = {**BROWSER_HEADERS, "x-hdb-import-key": WP_IMPORT_KEY}
     response = requests.post(url, json=records, headers=headers, timeout=60)
+    if not response.ok:
+        _print_failure(response, "IMPORT")
     response.raise_for_status()
-    return response.json()
+    try:
+        return response.json()
+    except ValueError:
+        _print_failure(response, "IMPORT (reply not JSON)")
+        raise RuntimeError("Import reply was not JSON, see body above.")
 
 
 def fetch_db_counts():
     url = f"{SITE_URL}/wp-json/hdb/v1/counts"
     headers = {**BROWSER_HEADERS, "x-hdb-import-key": WP_IMPORT_KEY}
     response = requests.get(url, headers=headers, timeout=60)
+    if not response.ok:
+        _print_failure(response, "COUNTS")
     response.raise_for_status()
-    return response.json()
+    try:
+        return response.json()
+    except ValueError:
+        _print_failure(response, "COUNTS (reply not JSON)")
+        raise RuntimeError("Counts reply was not JSON, see body above.")
 
 
 def verify(api_counts):
